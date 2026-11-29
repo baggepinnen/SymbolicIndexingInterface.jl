@@ -675,32 +675,34 @@ for (t1, t2) in [
         supports_tuple = supports_tuple_observed(sys)
         p_arr = p isa Union{Tuple, NamedTuple} ? collect(p) : p
 
-        if num_observed == 0
+        pofn = if num_observed == 0
+            nothing
+        elseif supports_tuple
+            parameter_observed(sys, _p)
+        else
+            parameter_observed(sys, p_arr)
+        end
+
+        if pofn === nothing
             getter = MultipleParametersGetter(getters)
             if p isa NamedTuple
                 getter = AsParameterTupleWrapper{length(p), keys(p)}(getter)
             end
             return getter
-        else
-            pofn = supports_tuple ? parameter_observed(sys, _p) :
-                parameter_observed(sys, p_arr)
-            if pofn === nothing
-                return MultipleParametersGetter.(getters)
-            end
-            if is_time_dependent(sys)
-                ts_idxs = _postprocess_tsidxs(get_all_timeseries_indexes(sys, p_arr))
-                update_fn = Fix1Multiple(parameter_values_at_time, sys)
-                getter = GetParameterObserved{true}(ts_idxs, update_fn, pofn)
-            else
-                getter = GetParameterObservedNoTime(pofn)
-            end
-            if p isa Tuple && !supports_tuple
-                getter = AsParameterTupleWrapper{length(p)}(getter)
-            elseif p isa NamedTuple
-                getter = AsParameterTupleWrapper{length(p), keys(p)}(getter)
-            end
-            return getter
         end
+        if is_time_dependent(sys)
+            ts_idxs = _postprocess_tsidxs(get_all_timeseries_indexes(sys, p_arr))
+            update_fn = Fix1Multiple(parameter_values_at_time, sys)
+            getter = GetParameterObserved{true}(ts_idxs, update_fn, pofn)
+        else
+            getter = GetParameterObservedNoTime(pofn)
+        end
+        if p isa Tuple && !supports_tuple
+            getter = AsParameterTupleWrapper{length(p)}(getter)
+        elseif p isa NamedTuple
+            getter = AsParameterTupleWrapper{length(p), keys(p)}(getter)
+        end
+        return getter
     end
 end
 

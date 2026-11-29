@@ -8,6 +8,8 @@ end
 SymbolicIndexingInterface.symbolic_type(::Type{ArrayObservedSymbol}) = ArraySymbolic()
 SymbolicIndexingInterface.is_variable(::ArrayObservedProvider, ::ArrayObservedSymbol) = false
 SymbolicIndexingInterface.is_parameter(::ArrayObservedProvider, ::ArrayObservedSymbol) = false
+SymbolicIndexingInterface.is_parameter(::ArrayObservedProvider, sym::Symbol) = sym === :z
+SymbolicIndexingInterface.parameter_index(::ArrayObservedProvider, sym::Symbol) = sym === :z ? 4 : nothing
 SymbolicIndexingInterface.is_independent_variable(::ArrayObservedProvider, ::ArrayObservedSymbol) = false
 SymbolicIndexingInterface.is_observed(::ArrayObservedProvider, ::ArrayObservedSymbol) = true
 SymbolicIndexingInterface.is_time_dependent(::ArrayObservedProvider) = false
@@ -31,6 +33,17 @@ end
     @test sys.generated[] == 2
     point = ProblemState(; u = values, p = values)
     @test stategetter(point) == reshape(2values, 2, 2)
+end
+
+@testset "Composite parameter getters with an observed array" begin
+    sys = ArrayObservedProvider(Ref(0))
+    slice = ArrayObservedSymbol()
+    point = ProblemState(; p = [2, 5, 11, 17])
+    array_value = getp(sys, slice)(point)
+    scalar_value = getp(sys, :z)(point)
+
+    @test getp(sys, (slice, :z))(point) == (array_value, scalar_value)
+    @test getp(sys, (; slice, tail = :z))(point) == (; slice = array_value, tail = scalar_value)
 end
 
 struct TimedArrayObservedProvider end
